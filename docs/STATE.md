@@ -4,12 +4,12 @@ Dashboard of the project, kept in the shape of `templates/STATE.md` (ADR-0018): 
 
 ## Now
 
-- Date: 2026-11-25
+- Date: 2026-12-10
 - Branch: main
 - Feature: none
-- Phase: none (#65 by hand: steps 1-5 done)
-- Last commit: 30af67d Merge origin/main into chore/pipeline-app-neutral
-- Next: #65 step 6 in `daiedy/capline`; `/retro` of #60; `/feature #26`; Dependabot PR #48 waits
+- Phase: none (#65 by hand: steps 1-7 done)
+- Last commit: 6d7e053 Merge pull request #81 from daiedy/dependabot/github_actions/actions/setup-node-7.2.0
+- Next: #65 step 8: `capline` on another CAP project, then step 9 here; `/retro` of #60; `/feature #26`; Dependabot PRs wait
 
 ## Open debt
 

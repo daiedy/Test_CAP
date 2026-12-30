@@ -1,8 +1,10 @@
 # Weekly upstream dependency release check.
 #
-# This job is deliberately non-agentic: it only runs scripts/watch-releases.mjs,
+# This job is deliberately non-agentic: it only runs `capline watch-releases`,
 # publishes the Markdown diff as a build artifact and, when something changed,
-# opens or updates a GitHub issue. The agentic part (assessing impact and writing
+# opens or updates a GitHub issue. The command comes from the capline plugin
+# (daiedy/capline), checked out into .capline/ at the tag .claude/settings.json pins;
+# while that repository is private the checkout needs the secret CAPLINE_TOKEN. The agentic part (assessing impact and writing
 # docs/upstream/UPDATES.md) is done by the `upstream-check` skill, run locally in
 # Claude Code or by a scheduled Claude routine, never in CI.
 #
@@ -32,10 +34,25 @@ jobs:
         with:
           node-version: 22
 
+      - name: Plugin version of the project
+        id: capline
+        run: |
+          ref="$(jq -er '.extraKnownMarketplaces.capline.source.ref' .claude/settings.json)"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the capline plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: daiedy/capline
+          ref: ${{ steps.capline.outputs.ref }}
+          token: ${{ secrets.CAPLINE_TOKEN || github.token }}
+          path: .capline
+          persist-credentials: false
+
       - name: Collect release diff
         id: diff
         run: |
-          node scripts/watch-releases.mjs --dry-run --out release-diff.md
+          node .capline/plugins/capline/bin/capline watch-releases --dry-run --out release-diff.md
           if grep -q 'No changes since the last run.' release-diff.md; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else

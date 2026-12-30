@@ -1,0 +1,5 @@
+- [Write tool blocks SUMMARY.md](feedback_write_tool_blocks_summary.md) — Bash heredoc by default; when Bash-authored content is explicitly forbidden, `cp` an analogous file + one full-content Edit instead
+- [ADR status line must be replaced, not appended](feedback_adr_status_line_format.md) — full-sentence replace on acceptance; template form from ADR-0010/0011
+- [docs-keeper's step-11 scope](project_docs_keeper_step11_scope.md) — the fixed checklist per /feature run; VERIFICATION.md/screenshots/other agents' memory are read-only by default but can be explicitly assigned to docs-keeper's commit
+- [Bash bypasses hooks, prefer Edit](feedback_bash_bypasses_hooks_prefer_edit.md) — Test_CAP hooks only see Edit/Write; an explicit task rule against Bash file-authoring overrides the generic "prefer Bash" default
+- [The pipeline is the capline plugin](pipeline-is-capline-plugin.md) — since 2026-12-30 `scripts/hooks`, `scripts/lib`, `templates/` and the pipeline tests live in the plugin; commands are `capline <command>`; older notes naming those paths describe the plugin

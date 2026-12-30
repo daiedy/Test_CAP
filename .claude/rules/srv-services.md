@@ -28,7 +28,7 @@ File `srv/<name>-service.cds`: projections, actions, functions, authorization. F
 - Template: `templates/annotations-semantic.cds`.
 
 ## After editing
-- `cds compile srv --to json`, `npm run lint`, update the `metadata.xml` snapshot, `npm test`, `npm run docs:registry`.
+- `cds compile srv --to json`, `npm run lint`, update the `metadata.xml` snapshot, `npm test`, `capline registry`.
 
 ## Forbidden
 - `@UI.*`, `@Common.ValueList`, `@Common.Text` here. Their place: `app/<app>/annotations/`.

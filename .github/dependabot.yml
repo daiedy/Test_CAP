@@ -1,6 +1,6 @@
 # Weekly dependency update pull requests. Patch and minor updates merge automatically once CI
 # (ci.yml) is green (workflow dependabot-automerge.yml, main branch protection); majors and red
-# pull requests stay for a human. Major CAP upgrades are excluded here; they go through /upgrade-cds
+# pull requests stay for a human. Major CAP upgrades are excluded here; they go through /capline:upgrade-cds
 # (ADR-0001) because they need the migration guide and a snapshot review.
 version: 2
 updates:

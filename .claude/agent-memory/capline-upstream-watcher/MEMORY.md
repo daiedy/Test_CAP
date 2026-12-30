@@ -1,0 +1,2 @@
+- [Recommendations log](recommendations-log.md) — recommendations given per digest and whether done; check before repeating (last: 2026-10-26)
+- [The pipeline is the capline plugin](pipeline-is-capline-plugin.md) — since 2026-12-30 `scripts/hooks`, `scripts/lib`, `templates/` and the pipeline tests live in the plugin; commands are `capline <command>`; older notes naming those paths describe the plugin

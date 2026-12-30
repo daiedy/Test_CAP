@@ -1,5 +1,5 @@
 name: Feature (backlog)
-description: A planned feature of the Product Catalog, the same shape /backlog creates from chat (ADR-0019)
+description: A planned feature of the Product Catalog, the same shape /capline:backlog creates from chat (ADR-0019)
 title: "<kebab-name>: <short title>"
 labels: ["feature", "prio:P2"]
 body:

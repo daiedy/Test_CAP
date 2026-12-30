@@ -2,7 +2,7 @@
 
 Date: YYYY-MM-DD. Status: draft | approved | done. Gate mode: semi-autonomous | autonomous | manual.
 
-Shape (ADR-0018, ADR-0031): one criterion per line under a `### Phase <N>: <label>` (N the `/feature` phase 2-6 that implements and checks it; the heading needs a step row of phase N) or `### Every phase` subsection of "Acceptance criteria"; table rows only under "Steps", each `Phase` cell starting with `<N>: `, agent types in backticks; explanations belong in `CONTEXT.md` or `research/`. Each implementer, tester, `ui-verifier` and `docs-keeper` receives its rows and the criteria of its phase as a brief (`scripts/feature-brief.mjs`). `node scripts/check-feature-docs.mjs <name>` verifies the shape at the phase 1 gate.
+Shape (ADR-0018, ADR-0031): one criterion per line under a `### Phase <N>: <label>` (N the `/capline:feature` phase 2-6 that implements and checks it; the heading needs a step row of phase N) or `### Every phase` subsection of "Acceptance criteria"; table rows only under "Steps", each `Phase` cell starting with `<N>: `, agent types in backticks; explanations belong in `CONTEXT.md` or `research/`. Each implementer, tester, `ui-verifier` and `docs-keeper` receives its rows and the criteria of its phase as a brief (`capline brief`). `capline check-feature <name>` verifies the shape at the phase 1 gate.
 
 Contract rule: a step that changes the OData model (`db/*.cds`, `srv/**/*.cds`, `app/*/annotations/*.cds`) schedules `npx vitest -u` and `cds compile '*' --to edmx-v4 -s <Service> -l en > app/<app>/webapp/localService/metadata.xml` in the same phase, never in a later one; the sync test in `test/metadata.test.js` turns red at that phase's gate otherwise (PATTERNS "OData contract").
 

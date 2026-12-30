@@ -27,7 +27,7 @@ paths:
 ## After editing
 - `cds compile '*' --to edmx-v4 -s <Service> -l en` (only `'*'` merges `app/`; a second positional argument is ignored): no bare `Path="<assoc>"` outside `NavigationPropertyBinding`, exactly one `Common.ValueList` per foreign key.
 - Update `app/<app>/webapp/localService/metadata.xml`.
-- `npm test` (the metadata snapshot changes deliberately), `npm run docs:registry`.
+- `npm test` (the metadata snapshot changes deliberately), `capline registry`.
 - Check the screen: `npm run watch`, open the FLP, if Chrome DevTools MCP is available take a screenshot into `docs/features/<name>/VERIFICATION.md`.
 
 ## Forbidden

@@ -1,6 +1,6 @@
 # Lessons learned
 
-This file is an inbox, not an archive. A lesson lives here only until `/retro` turns it into something that acts on its own: a hook check, a test, a path rule, a PATTERNS row, a template, an ADR or a line in an agent prompt. Transferred lessons are removed; their destination is recorded in `docs/CHANGELOG.md`. The Stop hook asks for `/retro` when more than 10 entries remain. Format: date, title, status, why it is still here.
+This file is an inbox, not an archive. A lesson lives here only until `/retro` turns it into something that acts on its own: a hook check, a test, a path rule, a PATTERNS row, a template, an ADR or a line in an agent prompt. Transferred lessons are removed; their destination is recorded in `docs/CHANGELOG.md`. The Stop hook asks for `/retro` when more than 10 entries remain. Format: date, title, status, why it is still here. Since 2026-12-30 the pipeline is the `capline` plugin (#65 step 9): an entry that names `scripts/`, `test/hooks-*` or an agent prompt acts in the plugin repository `daiedy/capline`, and `/capline:retro` sends a new lesson about the pipeline there.
 
 ## Pending
 

@@ -10,7 +10,7 @@ The single source of rules about how files in this repository look. Path rules i
 | Comments in code, commit messages | English |
 | Documentation in `docs/`, CLAUDE.md, rules, skills and agents | English |
 | GitHub issue bodies, comments posted by the pipeline | English (the original wording may sit in a collapsed `Original` block) |
-| Chat replies, session briefing, `/backlog` output | `PIPELINE_LANG` from `.claude/settings.local.json` `env` (texts in `scripts/i18n/pipeline*.properties`); unset: the user's language (ADR-0019) |
+| Chat replies, session briefing, `/capline:backlog` output | `PIPELINE_LANG` from `.claude/settings.local.json` `env` (texts in the plugin); unset: the user's language (ADR-0019) |
 | Texts for the user | only through i18n: `en` by default, `ru` translation |
 
 ## 2. Repository structure
@@ -38,8 +38,9 @@ app/<app>/webapp/test/            testsuite.qunit.*, unit/, integration/ (OPA5)
 app/<app>/webapp/localService/    metadata.xml (snapshot), mockdata/<EntitySet>.json (array)
 test/<service>.test.js            backend tests on @cap-js/cds-test and Vitest
 test/__snapshots__/               $metadata snapshots
-templates/                        reference files of every type
-scripts/                          pipeline scripts (ESM, Node 22)
+templates/                        reference files of every type, written by `capline init`
+.claude/                          pipeline.json (switches), rules/ (path rules from `capline init`), agent-memory/, settings.json (the plugin, pinned)
+scripts/                          project scripts only (build-plan-page.py); the pipeline scripts are in the capline plugin
 docs/                             documentation, see ARCHITECTURE.md
 docs/api/                         generated OpenAPI document of the service (`CatalogService.openapi3.json`), never edited by hand
 docs/wiki/                        business rules and decisions in plain language (ADR-0030): rules/, domain/, how-to/, decisions/, generated indexes and api/; mirrored to the GitHub Wiki
@@ -106,10 +107,10 @@ A read-only permission singleton (e.g. `CatalogService.Permissions`, ADR-0013) i
 
 ## 8. Documentation
 
-- Every code change is accompanied by: an updated registry (`npm run docs:registry`), an entry in `docs/CHANGELOG.md`, an up-to-date `docs/STATE.md`.
+- Every code change is accompanied by: an updated registry (`capline registry`), an entry in `docs/CHANGELOG.md`, an up-to-date `docs/STATE.md`.
 - A new pattern or a deviation from an existing one: an ADR by the template `docs/decisions/ADR-0000-template.md`.
-- Generated API documentation: `docs/api/CatalogService.openapi3.json` and `docs/registry/JSDOC.md` come from `npm run docs:registry` (`npm run docs:api` writes the OpenAPI file alone); never edited by hand (ADR-0029).
+- Generated API documentation: `docs/api/CatalogService.openapi3.json` and `docs/registry/JSDOC.md` come from `capline registry` (`capline api-docs` writes the OpenAPI file alone); never edited by hand (ADR-0029).
 - Business rules and decisions: pages in `docs/wiki/` (ADR-0030). The page shape, the rule id `BR-<AREA>-NNN`, the file name from the title, relative Markdown links, an append-only History and the generated files that are never edited are in `.claude/rules/docs-wiki.md`; a changed rule updates its page in the same change.
-- Feature documents carry markers so each agent gets its slice (ADR-0031): every `PLAN.md` criterion sits under `### Phase <N>: <label>` or `### Every phase` and a Steps `Phase` cell starts with `<N>: `; a `CONTEXT.md` section is for every reader or split into `### <All|Backend|UI>: <title>` subsections. `node scripts/check-feature-docs.mjs <name>` and the PostToolUse hook check the shape; a new section in a brief-included part counts against the ceiling in `test/context-budget.json`.
-- A script or hook that relays output (lint, tests, checks) prints it whole when it fits `HOOK_OUTPUT_MAX`, else a summary by structure plus the path of a log under `.pipeline/logs/` that holds it all (`relay()` in `scripts/lib/hook-utils.mjs`); a report cites the verdict and the log path, not the last lines.
+- Feature documents carry markers so each agent gets its slice (ADR-0031): every `PLAN.md` criterion sits under `### Phase <N>: <label>` or `### Every phase` and a Steps `Phase` cell starts with `<N>: `; a `CONTEXT.md` section is for every reader or split into `### <All|Backend|UI>: <title>` subsections. `capline check-feature <name>` and the PostToolUse hook check the shape; a new section in a brief-included part counts against the ceiling in `test/context-budget.json`.
+- A script or hook that relays output (lint, tests, checks) prints it whole when it fits `HOOK_OUTPUT_MAX`, else a summary by structure plus the path of a log under `.pipeline/logs/` that holds it all (`relay()` of the plugin); a report cites the verdict and the log path, not the last lines.
 - A lesson learned (an agent mistake or non-obvious framework behavior): an entry in `docs/LESSONS.md` with a date and a link to the source.

@@ -1,36 +1,33 @@
-// docs-toolchain (ADR-0029): the documentation of the model, the API and the code reaches its consumers.
+// docs-toolchain (ADR-0029), the part that belongs to the application: the documentation of the
+// model and the API reaches its consumers.
 // Decision 2: the CDS doc comment is the only description mechanism of the project; with cds.cdsc.docs
 // the compiled CSN keeps it as `doc`, the EDMX and the OpenAPI export turn it into a description.
-// Decisions 4-8: the committed OpenAPI document and its freshness, JSDOC.md, the descriptions in
-// DOMAIN-MODEL.md, the Swagger UI of development and the JSDoc lint gate.
+// Decisions 4, 6 and 7: the committed OpenAPI document, the Swagger UI of development and the JSDoc
+// lint gate of the project's ESLint configs.
+// The generators behind `capline registry` (the freshness stamp, JSDOC.md, DOMAIN-MODEL.md) are
+// tested in the capline plugin repository; `capline check-docs` in CI checks their output here.
 import cds from '@sap/cds';
 import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
-import { API_DIR, apiDocsStatus, stampOpenApi } from '../scripts/gen-api-docs.mjs';
-import { sourcesHash } from '../scripts/lib/registry-sources.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 // One server for the file: the Swagger UI test needs it (the plugin mounts on bootstrap); the
-// other tests read the model, the generated files and the lint configs.
+// other tests read the model, the committed document and the lint configs.
 const test = cds.test(root);
 // @requires on CatalogService; /$api-docs itself is served without authentication (PLAN risk 2).
 test.defaults.auth = { username: 'alice' };
 
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
+// Where `capline registry` writes the OpenAPI documents, one per service.
+const API_DIR = 'docs/api';
 const OPENAPI = `${API_DIR}/CatalogService.openapi3.json`;
+// The freshness stamp `capline registry` adds to the converter's output; not part of the export.
+const STAMP = 'x-sources';
 
 // The project projections of CatalogService (entities on a my.catalog entity).
 const PROJECTIONS = [
@@ -43,16 +40,6 @@ const PROJECTIONS = [
   'DetailAttributes',
   'DetailListValues',
   'SubcategoryAttributes',
-];
-
-// The generated registry pages scripts/check-docs-fresh.mjs checks (its FILES list).
-const REGISTRY_FILES = [
-  'DOMAIN-MODEL.md',
-  'SERVICES.md',
-  'HANDLERS.md',
-  'UI-ARTIFACTS.md',
-  'REUSE-CATALOG.md',
-  'JSDOC.md',
 ];
 
 // Elements the project does not describe: the technical key ID (of cuid and of the Permissions
@@ -208,17 +195,17 @@ describe('OpenAPI document of CatalogService (ADR-0029 decision 4)', () => {
     expect(text).not.toMatch(/\p{Script=Cyrillic}/u);
   });
 
-  // The export runs once in this file (about 3 s). The bytes compared are the committed
-  // serialization of stampOpenApi() (ADR-0029 amendment B), the stamp the registry hash.
+  // The export runs once in this file (about 3 s). The committed document is the converter's
+  // output plus the freshness stamp of `capline registry` (ADR-0029 amendment B); the stamp says
+  // the sources did not change, this comparison says the converter still writes the same document
+  // (a bump of @sap/cds or @cap-js/openapi changes no source and would pass the stamp).
   it('keeps docs/api/CatalogService.openapi3.json in sync with the model', () => {
-    const hash = sourcesHash(root);
-    const committed = read(OPENAPI);
-    expect(JSON.parse(committed).info['x-sources']).toBe(hash);
+    const committed = JSON.parse(read(OPENAPI));
+    expect(committed.info[STAMP]).toMatch(/^[0-9a-f]{16}$/);
 
     const out = mkdtempSync(path.join(os.tmpdir(), 'api-docs-export-'));
     try {
-      // The command of writeOpenApi() in scripts/gen-api-docs.mjs, into a temp folder instead of
-      // docs/api.
+      // The export command of `capline registry`, into a temp folder instead of docs/api.
       const r = spawnSync(
         'npx',
         ['cds', 'compile', 'srv', '--to', 'openapi', '-l', 'en', '-s', 'all', '-o', out],
@@ -229,154 +216,16 @@ describe('OpenAPI document of CatalogService (ADR-0029 decision 4)', () => {
       const documents = (dir) => readdirSync(dir).filter((name) => name.endsWith('.openapi3.json'));
       expect(documents(out)).toEqual(['CatalogService.openapi3.json']);
       expect(documents(path.join(root, API_DIR))).toEqual(['CatalogService.openapi3.json']);
-      const fresh = readFileSync(path.join(out, 'CatalogService.openapi3.json'), 'utf8');
-      // On a difference: npm run docs:api (or npm run docs:registry), never a hand edit.
-      expect(committed).toBe(stampOpenApi(fresh, hash));
+      const fresh = JSON.parse(
+        readFileSync(path.join(out, 'CatalogService.openapi3.json'), 'utf8')
+      );
+      // On a difference: capline registry, never a hand edit.
+      const info = { ...committed.info };
+      delete info[STAMP];
+      expect({ ...committed, info }).toEqual(fresh);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }
-  });
-
-  // A minimal project in a temp folder: one source file, the registry headers and docs/api.
-  // check-docs-fresh.mjs takes the folder it runs in as the project root and runs without --fix
-  // here, so it reads the temp folder and never touches the real docs.
-  it('reports a missing or stale OpenAPI document and accepts a fresh one', () => {
-    const tmp = mkdtempSync(path.join(os.tmpdir(), 'api-docs-status-'));
-    const write = (file, content) => {
-      mkdirSync(path.dirname(path.join(tmp, file)), { recursive: true });
-      writeFileSync(path.join(tmp, file), content);
-    };
-    const stampRegistry = (hash, files) => {
-      for (const file of files) {
-        write(
-          `docs/registry/${file}`,
-          `<!-- generated by scripts/gen-registry.mjs | sources: ${hash} | 2026-10-25 | do not edit -->\n# ${file}\n`
-        );
-      }
-    };
-    const checkDocsFresh = () =>
-      spawnSync(process.execPath, [path.join(root, 'scripts/check-docs-fresh.mjs')], {
-        cwd: tmp,
-        encoding: 'utf8',
-      });
-    try {
-      write('srv/service.cds', 'service S {}\n');
-      expect(apiDocsStatus(tmp)).toEqual([
-        `${API_DIR}: no OpenAPI document (*.openapi3.json) is present`,
-      ]);
-
-      write(OPENAPI, JSON.stringify({ openapi: '3.0.2', info: { title: 'S' } }));
-      expect(apiDocsStatus(tmp)).toEqual([`${OPENAPI}: no info['x-sources'] stamp`]);
-
-      const generated = sourcesHash(tmp);
-      write(OPENAPI, stampOpenApi(read(OPENAPI), generated));
-      expect(apiDocsStatus(tmp)).toEqual([]);
-      stampRegistry(generated, REGISTRY_FILES);
-      const fresh = checkDocsFresh();
-      expect(fresh.status, fresh.stderr).toBe(0);
-      expect(fresh.stdout).toContain('docs/registry is fresh.');
-
-      // A source change makes every stamp stale; the five other registry pages are regenerated,
-      // so the reasons name exactly JSDOC.md and the OpenAPI document.
-      write('srv/service.cds', 'service S { entity E { key ID : Integer } }\n');
-      const current = sourcesHash(tmp);
-      expect(current).not.toBe(generated);
-      expect(apiDocsStatus(tmp)).toEqual([
-        `${OPENAPI}: x-sources ${generated} does not match the current sources ${current}`,
-      ]);
-      stampRegistry(
-        current,
-        REGISTRY_FILES.filter((file) => file !== 'JSDOC.md')
-      );
-      const stale = checkDocsFresh();
-      expect(stale.status).toBe(1);
-      const reasons = stale.stderr
-        .split('\n')
-        .filter((line) => line.startsWith('  - '))
-        .map((line) => line.slice(4));
-      expect(reasons).toEqual([
-        expect.stringMatching(/^JSDOC\.md: hash /),
-        expect.stringMatching(/^docs\/api\/CatalogService\.openapi3\.json: x-sources /),
-      ]);
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('Registry pages of the documentation (ADR-0029 decisions 5 and 8)', () => {
-  it('lists every documented function of srv and ext with its parameters in JSDOC.md', () => {
-    const md = read('docs/registry/JSDOC.md');
-    expect(md.slice(0, md.indexOf('\n'))).toMatch(
-      /^<!-- generated by scripts\/gen-registry\.mjs \| sources: [0-9a-f]{16} \| \d{4}-\d{2}-\d{2} \| do not edit -->$/
-    );
-    // One section per JavaScript file, named by its repo-relative path; the generator also reads
-    // webapp/model, which the app does not have today.
-    const sections = Object.fromEntries(
-      md
-        .split(/^## /m)
-        .slice(1)
-        .map((section) => [section.slice(0, section.indexOf('\n')), section])
-    );
-    const sources = ['srv', 'app/products/webapp/ext', 'app/products/webapp/model']
-      .flatMap((dir) => filesUnder(dir, '.js'))
-      .sort();
-    expect(sources).toEqual(
-      expect.arrayContaining([
-        'srv/catalog-service.js',
-        'srv/lib/products-import.js',
-        'app/products/webapp/ext/fragment/DetailsForm.js',
-        'app/products/webapp/ext/fragment/DetailsRules.js',
-      ])
-    );
-    expect(Object.keys(sections)).toEqual(sources);
-
-    const symbol = (file, name) =>
-      sections[file].split(/^### /m).find((part) => part.startsWith(`${name}\n`));
-    // An exported async function of srv/lib.
-    const readImportRows = symbol('srv/lib/products-import.js', 'readImportRows');
-    expect(readImportRows, 'readImportRows in srv/lib/products-import.js').toBeDefined();
-    expect(readImportRows).toContain('`export async function readImportRows(bytes)`');
-    expect(readImportRows).toContain(
-      'Read the first sheet of an xlsx workbook and map it to import rows.'
-    );
-    expect(readImportRows).toContain('| @param | bytes | `Buffer` | workbook bytes |');
-    expect(readImportRows).toMatch(
-      /^\| @returns \| {2}\| `Promise<ReturnType<typeof toImportRows>>` \| as `toImportRows`, /m
-    );
-    // A function inside the sap.ui.define factory of webapp/ext, with an optional parameter.
-    const countFilled = symbol('app/products/webapp/ext/fragment/DetailsRules.js', 'countFilled');
-    expect(countFilled, 'countFilled in DetailsRules.js').toBeDefined();
-    expect(countFilled).toContain('`function countFilled(rows, selectionCounts, enabledFlags)`');
-    expect(countFilled).toContain('Counts filled rows.');
-    expect(countFilled).toContain('| @param | rows | `object[]` | detail rows of one product |');
-    expect(countFilled).toContain(
-      '| @param | [selectionCounts] | `Array<number\\|undefined>` | selections per row, same order as `rows` |'
-    );
-    expect(countFilled).toContain(
-      '| @param | [enabledFlags] | `boolean[]` | whether each row is enabled, same order as `rows`; only `false` excludes |'
-    );
-    expect(countFilled).toContain(
-      '| @returns |  | `{filled: number, total: number}` | N and M of "Filled N of M" |'
-    );
-  });
-
-  it('shows the descriptions in DOMAIN-MODEL.md', async () => {
-    const csn = await cds.load('*');
-    const products = csn.definitions['CatalogService.Products'];
-    const md = read('docs/registry/DOMAIN-MODEL.md');
-    const start = md.indexOf('### my.catalog.Products\n');
-    expect(start).toBeGreaterThan(-1);
-    const section = md.slice(start, md.indexOf('\n### ', start));
-    // The projection's doc comment, next to the db/ developer note of the entity.
-    expect(section).toContain(`Description (\`CatalogService.Products\`): ${products.doc}\n`);
-    const rows = section
-      .split('\n')
-      .filter((line) => line.startsWith('| '))
-      .map((line) => line.slice(2, -2).split(' | '));
-    const column = rows[0].indexOf('Description');
-    expect(column).toBeGreaterThan(0);
-    expect(rows.find((cells) => cells[0] === 'name')?.[column]).toBe(products.elements.name.doc);
   });
 });
 
@@ -396,14 +245,14 @@ describe('Swagger UI in development (ADR-0029 decision 6)', () => {
 });
 
 describe('JSDoc lint gate (ADR-0029 decision 7)', () => {
-  // The jsdoc findings of one lintText() result: rule, severity (2 = error, what the SubagentStop
-  // hook blocks on), line.
+  // The jsdoc findings of one lintText() result: rule, severity (2 = error, what the hand-over
+  // gate of the pipeline blocks on), line.
   const jsdocFindings = ([result]) =>
     result.messages
       .filter((message) => message.ruleId?.startsWith('jsdoc/'))
       .map((message) => [message.ruleId, message.severity, message.line]);
 
-  it('requires JSDoc on exported functions of srv and leaves scripts alone', async () => {
+  it('requires JSDoc on exported functions of srv and leaves tests alone', async () => {
     // An undocumented exported function (line 1) and an undocumented internal helper (line 5).
     const source =
       'export function exported(value) {\n  return internal(value);\n}\n\n' +
@@ -411,8 +260,8 @@ describe('JSDoc lint gate (ADR-0029 decision 7)', () => {
     const eslint = new ESLint({ cwd: root });
     const srv = await eslint.lintText(source, { filePath: path.join(root, 'srv/x.js') });
     expect(jsdocFindings(srv)).toEqual([['jsdoc/require-jsdoc', 2, 1]]);
-    const scripts = await eslint.lintText(source, { filePath: path.join(root, 'scripts/x.mjs') });
-    expect(jsdocFindings(scripts)).toEqual([]);
+    const tests = await eslint.lintText(source, { filePath: path.join(root, 'test/x.js') });
+    expect(jsdocFindings(tests)).toEqual([]);
   });
 
   it('requires JSDoc on every function of webapp/ext', async () => {

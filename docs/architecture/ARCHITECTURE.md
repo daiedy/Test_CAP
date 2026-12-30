@@ -64,12 +64,16 @@ The Fiori UI reflects the caller's role: `CatalogService.Permissions` is a read-
 
 `mta.yaml` and `xs-security.json` are drafts for Cloud Foundry with HANA and XSUAA. Production dependencies (`@cap-js/hana`, `@sap/xssec`, the `[production]` profile) are not installed. Deployment work starts with an ADR and is not mixed with features.
 
+## Pipeline
+
+The agentic pipeline is the Claude Code plugin `capline` (repository `daiedy/capline`), enabled for the project in `.claude/settings.json` at a pinned tag. The plugin brings the role agents, the skills (`/capline:<skill>`), the hooks and the `capline` command. The project keeps what describes it: the switches in `.claude/pipeline.json`, the path rules and reference files `capline init` writes (`.claude/rules/`, `templates/`, recorded in `.claude/capline.lock.json`), the `capline` block of `CLAUDE.md`, the agent memory and everything under `docs/`. CI checks the plugin out at the same tag for `capline check-docs`, `capline wiki audit`, `capline wiki export` and `capline watch-releases`. The pipeline grew in this repository until 2026-12-30 (issue #65); its decisions up to ADR-0033 are recorded here, later ones in the plugin repository.
+
 ## Documentation
 
 | File | Maintained by | Content |
 |---|---|---|
 | `docs/architecture/*.md` | human and the `architect` agent | principles, conventions, patterns, stack, tests |
-| `docs/registry/*.md` | script `scripts/gen-registry.mjs` | what really exists in the code; not edited by hand |
+| `docs/registry/*.md` | `capline registry`, the generator of the pipeline plugin | what really exists in the code; not edited by hand |
 | `docs/decisions/ADR-*.md` | `architect` | why a way was chosen |
 | `docs/features/<name>/` | `architect`, `docs-keeper` | context, plan, summary, verification of a feature |
 | `docs/STATE.md` | `docs-keeper` | where we are now, accumulated decisions, open debt |

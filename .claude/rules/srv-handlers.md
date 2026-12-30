@@ -23,7 +23,7 @@ paths:
 ## After editing
 - `npx prettier --write <file>`, `npx eslint <file>`.
 - A test for every handler in `test/<service>.test.js`, run `npm test`, the output goes into the report.
-- `npm run docs:registry`.
+- `capline registry`.
 
 ## Forbidden
 - Duplicating what the generic service provider does (CRUD, `@mandatory`, `@assert`).

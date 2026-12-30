@@ -25,7 +25,7 @@ Applies to `db/schema.cds`, `db/common.cds`, `db/<module>.cds`. For CSV data see
 - Generate or update the CSV: `cds add data --filter <Entity> --records 10`, then replace the placeholders with real values (see `data.md`).
 - Update the snapshot `cds compile '*' --to edmx-v4 -s <Service> -l en > app/<app>/webapp/localService/metadata.xml`.
 - Update or add the service test and the metadata snapshot (`npx vitest -u` only deliberately).
-- `npm run docs:registry`.
+- `capline registry`.
 
 ## Forbidden
 - Changing the type of an existing element or deleting it without an ADR and an entry in `docs/CHANGELOG.md`.

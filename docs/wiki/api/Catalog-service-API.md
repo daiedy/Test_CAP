@@ -3,7 +3,7 @@
 
 Reads and maintains catalog products with their categories, subcategories and typed details, and imports products from an Excel workbook.
 
-Generated from the committed OpenAPI document [CatalogService.openapi3.json](../../api/CatalogService.openapi3.json) (`npm run docs:registry`); the elements of each entity with their types are in [DOMAIN-MODEL.md](../../registry/DOMAIN-MODEL.md). A description here is a doc comment in `db/` or `srv/`: change it there and regenerate.
+Generated from the committed OpenAPI document [CatalogService.openapi3.json](../../api/CatalogService.openapi3.json) (`capline registry`); the elements of each entity with their types are in [DOMAIN-MODEL.md](../../registry/DOMAIN-MODEL.md). A description here is a doc comment in `db/` or `srv/`: change it there and regenerate.
 
 ## Access
 

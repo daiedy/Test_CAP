@@ -33,7 +33,7 @@ paths:
 - `npm run lint:js` in `app/<app>`: zero errors.
 - After editing `manifest.json`: `mcp__ui5-mcp-server__run_manifest_validation`; `npx ui5lint` in the application directory checks the manifest with its own rules as well and is the fallback when the server is down.
 - Test: QUnit for the formatter or extension (`tests-ui.md`).
-- `npm run docs:registry`.
+- `capline registry`.
 
 ## Forbidden
 - Creating an application or pages by hand. Only Fiori MCP `generate_fiori_app_cap` and `execute_functionality`.

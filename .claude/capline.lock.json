@@ -1,0 +1,33 @@
+{
+  "version": "0.1.0",
+  "files": {
+    ".claude/rules/data.md": "beded93893cd994fbabb6953760355819a4deb6bf2d8c60ce36484c6b54aacb1",
+    ".claude/rules/db-model.md": "43cb2862d881939138d471060e7996a6154a42f89019e04a47c5790751561408",
+    ".claude/rules/deploy.md": "365e1378de8445f5951eb6e93556fe8e262b9d778671aa1a2356f953fc0c48e1",
+    ".claude/rules/docs-wiki.md": "14510be2cfc073dfb6d200559692e170ce862c53a04490021387e628b0e6dee5",
+    ".claude/rules/i18n.md": "6a19c3bfb48088f6f5f0baa5a9e4a42e23c85a0a81e72da37cb381242fff23d8",
+    ".claude/rules/pipeline-config.md": "ccb3d55afaacd98da8bb17c5ff02df600a21a85df99e191b7e4e213a2d0cfc01",
+    ".claude/rules/srv-handlers.md": "53745bad516e20785cc0edcb66d09f0479d2afa4bb1d584de762a46d109ced51",
+    ".claude/rules/srv-services.md": "60b225f6712043c22add8c0d7d78e0b6c9ff36954f46ef9d6cbd74eccab97c87",
+    ".claude/rules/tests-backend.md": "66c2b4c1f8a869506fd192e4a5e092d5d109c40c7df2b8c442d386a33e86c92b",
+    ".claude/rules/tests-ui.md": "6a87c40f73b76ef8146b1ed7122dfef04dd655f432a8099e57c022b1d21e1494",
+    ".claude/rules/ui-annotations.md": "fe481578fbb6371f7905f6d9eede5517c70e1af84f2e734ae1e1a0c2a5560be3",
+    ".claude/rules/ui5-webapp.md": "b998813de4044e7faea395e86ccd68da352dd003fe1088fff70ad9fae7338812",
+    "templates/STATE.md": "5c09651141382091a548de8b4c8c55b2ae3bf5faa77ddd232730329add1c0a7b",
+    "templates/adr.md": "646384e655e48554e830e11bc7a7584a5cdd3f0c997df09ad2b065145acd92f0",
+    "templates/annotations-semantic.cds": "4fee1c664ad77a11f3f36fae1b738d0371ebf24df65a6130412b1c1c7c493a9f",
+    "templates/annotations-ui.cds": "f3d9a25c32e3781feaf72aae0bf1f60cd3624b2c51edb47a246b588908bfd43b",
+    "templates/entity.cds": "ec6e83cd7c1f4f4e66cabee87dc77a88a0ff8fcbab86e8de9f999cf80d3a191b",
+    "templates/feature/CONTEXT.md": "5b6a37fea1ebcd53d605b3a05c054eaab35581f31a0b53844d2a33a906bc647b",
+    "templates/feature/PLAN.md": "094792ef47a7bfe8b2f9b6c514c4216dc8cc2ebdeddbde119e82273af1bee0ef",
+    "templates/feature/SCREENS.md": "55b9cee7122bf89b374fb3b7d9916f95bac9e65170f481d69c7b9d1c3cc2b93f",
+    "templates/feature/SUMMARY.md": "e8e50dd3e19aec069cda9ea0fefcfb68654d46d95171b810f41c0460381ff58c",
+    "templates/feature/VERIFICATION.md": "f7e0b6ba7d36dcbb99745625192829956443ff6b28ce806ccf3f362729916104",
+    "templates/handler.js": "07e64fce1983113a43549d6117b25fff699eab918cf43d3991c4d9a70d649276",
+    "templates/i18n.properties": "c8d3c422ba7654f1645e64bb207c04d8872d21c60249ec03b619bfd236db122e",
+    "templates/lib.js": "0a36874e3c581f0b7dd937db7d8723e231576fdde7e2ea97dd2078ad7a891a05",
+    "templates/metadata.test.js": "0b5f7b39d26fc0901500d4259eaf7f70874fba2f01ecfc36063c587bcf6c420a",
+    "templates/service.cds": "ba00ac171408a89009320d174d3e74a5cd38eb682465d094b0d3f0291df408b4",
+    "templates/service.test.js": "366d4d8877ee563fe63743c04770d5514e6e683002f40d1cd3761a2b331c7758"
+  }
+}

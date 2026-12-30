@@ -1,3 +1,4 @@
 {
-  "wiki": { "areas": ["PRODUCTS", "DETAILS", "IMPORT"] }
+  "wiki": { "areas": ["PRODUCTS", "DETAILS", "IMPORT"] },
+  "protected": { "add": ["docs/ai-pipeline-plan.md"] }
 }

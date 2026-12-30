@@ -144,9 +144,7 @@ The agentic pipeline that builds this application is the Claude Code plugin `cap
 
 ## How the pipeline works
 
-> This section was written before the pipeline moved into the plugin. The participants, the phases and the checks are the same; where the text places agents, skills, hook scripts or pipeline tests in this repository (`.claude/agents`, `.claude/skills`, `scripts/`, `test/hooks-*`), they now live in the plugin. The rewrite for the new layout is step 10 of issue #65.
-
-*A manual for those who see the system for the first time. It reads in fifteen minutes. The "In code" lines tie every concept to the files and names in the repository.*
+*A manual for those who see the system for the first time. It reads in fifteen minutes. The "In code" lines tie every concept to the files and names in the plugin and in the repository.*
 
 Contents: [What this is](#what-this-is) · [Participants](#participants) · [How a task moves through the pipeline](#how-a-task-moves-through-the-pipeline) · [Automatic checks](#automatic-checks) · [How the worker agents work](#how-the-worker-agents-work) · [Documentation files](#documentation-files) · [How to give a task](#how-to-give-a-task) · [Backlog and briefing](#backlog-and-briefing) · [Glossary](#glossary)
 
@@ -154,7 +152,11 @@ Contents: [What this is](#what-this-is) · [Participants](#participants) · [How
 
 In this project Claude Code works not as a single chat but as a team. The team has a lead agent and worker agents with different roles. An agent here is Claude Code in a particular role: either the main chat the human writes to, or a separate run for one specific step of the work. The human gives the task and makes the decisions at checkpoints. A checkpoint is a pause between phases of the work: the pipeline stops and waits either for a decision by the human or for green checks, that is, checks that passed without errors. The agents do everything else. Automatic checks keep them from cutting corners: they hint, forbid, or hold the agent back until the error is fixed. One task that travels the whole way from a request to finished code and documentation is called a feature. The way itself is called the pipeline.
 
-Technically these are the standard mechanisms of Claude Code, configured by files in the repository: the worker roles live in `.claude/agents/*.md`, the automatic checks are described in the `hooks` block of `.claude/settings.json`, the references are connected as MCP servers in `.mcp.json`, the command scripts live in `.claude/skills/*/SKILL.md`, and the list of planned features lives in the project's GitHub Issues (section "Backlog and briefing"). In every section below, next to the plain name, there is an "In code" line with the names that occur in the project, so that the text matches what is visible in the files.
+Technically these are the standard mechanisms of Claude Code, packaged as a plugin. A plugin is a folder with roles, command scripts and checks that Claude Code loads into every session of a project; this one is called `capline`, lives in its own repository and is installed once on each machine. The project names the plugin and its version in `.claude/settings.json`. The pipeline grew inside this project and moved into the plugin when it had to serve other projects too.
+
+So the pipeline has two homes. The plugin holds what is the same for every project: the worker roles in `agents/*.md`, the command scripts in `skills/*/SKILL.md`, the automatic checks wired in `hooks/hooks.json` with their programs in `scripts/`, and the command line `capline`. The project repository holds what is its own: the application, the documentation files, the file-type rules, the switches of the pipeline in `.claude/pipeline.json` and the references connected as MCP servers in `.mcp.json`. The list of planned features lives in the project's GitHub Issues (section "Backlog and briefing").
+
+In every section below, next to the plain name, there is an "In code" line with the names that occur in the files. A path that starts with `agents/`, `skills/`, `hooks/`, `scripts/` or `bin/` is a path inside the plugin; any other path is a path in the project repository. A command of the pipeline is typed with the plugin's name in front: `/capline:feature`.
 
 ### Participants
 
@@ -172,21 +174,21 @@ There are six participants: the human, two kinds of agents and three things arou
 - **Who it is.** The main Claude Code chat, the very one the human writes to; this role is also called the orchestrator.
 - **What it does.** On the `/capline:feature` command it drives the task through the phases: calls the workers one after another, checks their results and makes the commits, but does not write or fix code itself.
 
-> **In code.** The main Claude Code session; the script `.claude/skills/feature/SKILL.md` with the flag `disable-model-invocation: true` (only the human starts it); it calls workers with the `Agent` tool and resumes through `SendMessage` only a worker stopped mid-step, never one that already delivered its report (ADR-0031).
+> **In code.** The main Claude Code session; the script `skills/feature/SKILL.md` with the flag `disable-model-invocation: true` (only the human starts it); it calls workers with the `Agent` tool and resumes through `SendMessage` only a worker stopped mid-step, never one that already delivered its report (ADR-0031).
 
 #### Participant 3 · Worker agents
 
 - **Who it is.** Eleven roles, called subagents; each one is started by the lead agent for one specific step with a clean memory, and sees only what it was given and what it reads itself.
 - **What it does.** Does its part of the work by the plan, writes documents and code to disk as it goes, and hands the lead agent a report in a strict form.
 
-> **In code.** Claude Code subagents, one file per role in `.claude/agents/<role>.md`; frontmatter fields: `tools` (allowed tools), `skills: [project-protocol]` (the preloaded protocol), `memory: project` (the folder `.claude/agent-memory/<role>/`), `model`, `maxTurns`.
+> **In code.** Claude Code subagents that come from the plugin, agent type `capline:<role>`, one file per role in `agents/<role>.md`; frontmatter fields: `tools` (allowed tools), `skills: [project-protocol]` (the preloaded protocol), `memory: project` (the folder `.claude/agent-memory/capline-<role>/` of the project), `model`, `maxTurns`.
 
 #### Participant 4 · Automatic checks
 
 - **Who it is.** Nine checks that Claude Code runs by itself at specific moments, called hooks. Behind them are fourteen scripts on ten events.
 - **What it does.** They hint to the agent, forbid a dangerous action, or hold the agent back until it fixes the errors.
 
-> **In code.** Hooks; ten events `SessionStart`, `UserPromptSubmit`, `SubagentStart`, `PreToolUse`, `PostToolUse`, `PostToolBatch`, `PostToolUseFailure`, `SubagentStop`, `Stop`, `PreCompact` in `.claude/settings.json`; fourteen scripts `scripts/hooks/*.mjs` and the shared libraries `scripts/lib/*.mjs`.
+> **In code.** Hooks; ten events `SessionStart`, `UserPromptSubmit`, `SubagentStart`, `PreToolUse`, `PostToolUse`, `PostToolBatch`, `PostToolUseFailure`, `SubagentStop`, `Stop`, `PreCompact` in `hooks/hooks.json`; fourteen scripts `scripts/hooks/*.mjs`, each started through `bin/capline-hook`, and the shared libraries `scripts/lib/*.mjs`.
 
 #### Participant 5 · SAP references
 
@@ -208,17 +210,17 @@ Three things in the table are worth knowing in advance. The feature context and 
 
 | Role | What it does | What it delivers | In code |
 |---|---|---|---|
-| `architect` (architect) | Studies what already exists in the project. Writes no code. If the catalog of approved ways has no way for the task, proposes a new architecture decision and stops. | Two feature documents: the context and the plan. | `.claude/agents/architect.md`; tools: read, write, Bash, `mcp__cds-mcp__*`, `mcp__fiori-mcp__search_docs`; maxTurns 60; writes `docs/features/<name>/CONTEXT.md`, `PLAN.md`, `research/*.md`, an ADR in `docs/decisions/`; the form is checked by `capline check-feature <name>`. |
-| `ux-designer` (screen designer) | Designs screens by the SAP Fiori rules: which screen type, which fields, buttons, states, accessibility. | The "Screens" section in the feature context. | `.claude/agents/ux-designer.md`; no Bash; tools `mcp__fiori-mcp__search_docs`, `mcp__ui5-mcp-server__get_guidelines`, `get_api_reference`, `mcp__cds-mcp__search_model`; maxTurns 30; writes `SCREENS.md` by `templates/feature/SCREENS.md`. |
-| `cap-backend-dev` (backend developer) | The data model, the service, field checks, translations, test data. Strictly by the plan. | Changed files of the model, the service, translations and data, plus a report. | `.claude/agents/cap-backend-dev.md`; `mcp__cds-mcp__*`; maxTurns 60; files `db/schema.cds`, `srv/*.cds`, `srv/annotations/`, `srv/*.js`, `_i18n/`, `db/data/*.csv`; templates from `templates/`. |
-| `fiori-app-dev` (Fiori Elements screen developer) | UI annotations, pages, UI translations. Changes the manifest file only through the Fiori reference. | Changed application files, plus a report. | `.claude/agents/fiori-app-dev.md`; `mcp__fiori-mcp__*`, `mcp__ui5-mcp-server__run_manifest_validation`, `run_ui5_linter`, `get_api_reference`, `mcp__cds-mcp__search_model`; maxTurns 80; files `app/products/annotations/*.cds`, `webapp/ext/`, `webapp/i18n/`; `manifest.json` only through `execute_functionality`. |
-| `ui5-freestyle-dev` (freestyle UI5 developer) | Screens on freestyle UI5. Works only if the plan explicitly chose freestyle UI5 instead of Fiori Elements. | Changed application files, plus a report. | `.claude/agents/ui5-freestyle-dev.md`; `mcp__ui5-mcp-server__*`, `mcp__fiori-mcp__search_docs`, `mcp__cds-mcp__search_model`; maxTurns 60; skills of the `ui5` plugin (`ui5-best-practices*`). |
-| `test-backend` (backend tester) | Automated tests of the service and the OData contract snapshot, that is, the reference copy of the service metadata that new changes are compared against. | Tests and a report with command output. | `.claude/agents/test-backend.md`; `mcp__cds-mcp__*`; maxTurns 60; files `test/*.test.js` on Vitest and `@cap-js/cds-test`, the snapshot in `test/__snapshots__/` (`npx vitest -u`). |
-| `test-ui` (UI tester) | Automated screen tests on QUnit and OPA5, the standard UI5 testing tools. | Tests and a report with command output. | `.claude/agents/test-ui.md`; `mcp__ui5-mcp-server__*`, `mcp__fiori-mcp__search_docs`; maxTurns 80; files `app/products/webapp/test/`; run with `npm run test:ui` against `npx cds serve --in-memory --port 4004`. |
-| `ui-verifier` (browser verifier) | Opens the application in a real browser, walks through the user scenarios from the plan, takes screenshots, collects console and network errors. | A verification report and screenshots. | `.claude/agents/ui-verifier.md`; `mcp__chrome-devtools__*`; maxTurns 80; model sonnet; writes `VERIFICATION.md` and `screenshots/`. |
-| `reviewer` (reviewer) | Reads the changes and checks them against the plan, the naming and style conventions and the registry of existing code. Looks for duplicates and violations. Fixes nothing. | A review report. | `.claude/agents/reviewer.md`; reads code only, `mcp__cds-mcp__search_model`, `search_docs`; maxTurns 70; writes `REVIEW.md`. |
-| `docs-keeper` (documentation keeper) | Updates the registry, the project changelog, that is, the list of what changed and when, the project state, the feature summary. Moves lessons out of the worker reports. | Updated documentation files, plus a report. | `.claude/agents/docs-keeper.md`; no MCP; maxTurns 80; model sonnet; `capline registry`, `docs/CHANGELOG.md`, `docs/STATE.md` by `templates/STATE.md`, `SUMMARY.md`, `docs/LESSONS.md`. |
-| `upstream-watcher` (upstream watcher) | Once a week checks new versions of SAP CAP, UI5 and the tools. Touches no code. | An updates digest. | `.claude/agents/upstream-watcher.md`; `WebFetch`; maxTurns 30; model sonnet; skills `project-protocol` and `upstream-check`; `scripts/watch-releases.mjs`, `docs/upstream/UPDATES.md`, `versions.json`. |
+| `architect` (architect) | Studies what already exists in the project. Writes no code. If the catalog of approved ways has no way for the task, proposes a new architecture decision and stops. | Two feature documents: the context and the plan. | `agents/architect.md`; tools: read, write, Bash, `mcp__cds-mcp__*`, `mcp__fiori-mcp__search_docs`; maxTurns 60; writes `docs/features/<name>/CONTEXT.md`, `PLAN.md`, `research/*.md`, an ADR in `docs/decisions/`; the form is checked by `capline check-feature <name>`. |
+| `ux-designer` (screen designer) | Designs screens by the SAP Fiori rules: which screen type, which fields, buttons, states, accessibility. | The "Screens" section in the feature context. | `agents/ux-designer.md`; no Bash; tools `mcp__fiori-mcp__search_docs`, `mcp__ui5-mcp-server__get_guidelines`, `get_api_reference`, `mcp__cds-mcp__search_model`; maxTurns 30; writes `SCREENS.md` by `templates/feature/SCREENS.md`. |
+| `cap-backend-dev` (backend developer) | The data model, the service, field checks, translations, test data. Strictly by the plan. | Changed files of the model, the service, translations and data, plus a report. | `agents/cap-backend-dev.md`; `mcp__cds-mcp__*`; maxTurns 60; files `db/schema.cds`, `srv/*.cds`, `srv/annotations/`, `srv/*.js`, `_i18n/`, `db/data/*.csv`; templates from `templates/`. |
+| `fiori-app-dev` (Fiori Elements screen developer) | UI annotations, pages, UI translations. Changes the manifest file only through the Fiori reference. | Changed application files, plus a report. | `agents/fiori-app-dev.md`; `mcp__fiori-mcp__*`, `mcp__ui5-mcp-server__run_manifest_validation`, `run_ui5_linter`, `get_api_reference`, `mcp__cds-mcp__search_model`; maxTurns 80; files `app/products/annotations/*.cds`, `webapp/ext/`, `webapp/i18n/`; `manifest.json` only through `execute_functionality`. |
+| `ui5-freestyle-dev` (freestyle UI5 developer) | Screens on freestyle UI5. Works only if the plan explicitly chose freestyle UI5 instead of Fiori Elements. | Changed application files, plus a report. | `agents/ui5-freestyle-dev.md`; `mcp__ui5-mcp-server__*`, `mcp__fiori-mcp__search_docs`, `mcp__cds-mcp__search_model`; maxTurns 60; skills of the `ui5` plugin (`ui5-best-practices*`). |
+| `test-backend` (backend tester) | Automated tests of the service and the OData contract snapshot, that is, the reference copy of the service metadata that new changes are compared against. | Tests and a report with command output. | `agents/test-backend.md`; `mcp__cds-mcp__*`; maxTurns 60; files `test/*.test.js` on Vitest and `@cap-js/cds-test`, the snapshot in `test/__snapshots__/` (`npx vitest -u`). |
+| `test-ui` (UI tester) | Automated screen tests on QUnit and OPA5, the standard UI5 testing tools. | Tests and a report with command output. | `agents/test-ui.md`; `mcp__ui5-mcp-server__*`, `mcp__fiori-mcp__search_docs`; maxTurns 80; files `app/products/webapp/test/`; run with `npm run test:ui` against `npx cds serve --in-memory --port 4004`. |
+| `ui-verifier` (browser verifier) | Opens the application in a real browser, walks through the user scenarios from the plan, takes screenshots, collects console and network errors. | A verification report and screenshots. | `agents/ui-verifier.md`; `mcp__chrome-devtools__*`; maxTurns 80; model sonnet; writes `VERIFICATION.md` and `screenshots/`. |
+| `reviewer` (reviewer) | Reads the changes and checks them against the plan, the naming and style conventions and the registry of existing code. Looks for duplicates and violations. Fixes nothing. | A review report. | `agents/reviewer.md`; reads code only, `mcp__cds-mcp__search_model`, `search_docs`; maxTurns 70; writes `REVIEW.md`. |
+| `docs-keeper` (documentation keeper) | Updates the registry, the project changelog, that is, the list of what changed and when, the project state, the feature summary. Moves lessons out of the worker reports. | Updated documentation files, plus a report. | `agents/docs-keeper.md`; no MCP; maxTurns 80; model sonnet; `capline registry`, `docs/CHANGELOG.md`, `docs/STATE.md` by `templates/STATE.md`, `SUMMARY.md`, `docs/LESSONS.md`. |
+| `upstream-watcher` (upstream watcher) | Once a week checks new versions of SAP CAP, UI5 and the tools. Touches no code. | An updates digest. | `agents/upstream-watcher.md`; `WebFetch`; maxTurns 30; model sonnet; skills `project-protocol` and `upstream-check`; `scripts/watch-releases.mjs`, `docs/upstream/UPDATES.md`, `versions.json`. |
 
 #### Four SAP references
 
@@ -231,7 +233,7 @@ The reference versions are pinned exactly in `.mcp.json` and change only through
 
 ### How a task moves through the pipeline
 
-The pipeline is started by the `/capline:feature` command. A slash command is a command script: an instruction written in advance that the main chat executes when the human types the command. Such a script is called a skill; the script file is `.claude/skills/feature/SKILL.md`. The diagram below shows the whole path of a feature, and under it each phase is taken apart separately.
+The pipeline is started by the `/capline:feature` command. A slash command is a command script: an instruction written in advance that the main chat executes when the human types the command. Such a script is called a skill; the script file is `skills/feature/SKILL.md`, and the word before the colon is the name of the plugin the script comes from. The diagram below shows the whole path of a feature, and under it each phase is taken apart separately.
 
 ![Flow diagram: eight phases in rows; the lead agent on the left, worker agents and what they deliver in the middle, what is checked before the next phase, and the automatic checks in the right column, including the brief at a worker's start, the read gate, the hand-over gate, the turn note and the resume gate; a dashed loop sends defects and blocking findings to a fresh worker of phase 2 or 3](docs/images/pipeline-flow.svg)
 
@@ -355,7 +357,7 @@ A hook is a program that Claude Code runs itself at a certain moment. The human 
 
 A hook may pass the agent at most 10,000 characters. When a check prints more, the hook passes a summary by structure, for example the number of findings per rule or the names of the failed tests, and the path of a log file that holds everything. It never cuts the text at the head or the tail, because the cut part may be the one that matters.
 
-> **In code.** the `hooks` block in `.claude/settings.json`: event → list of entries, an entry has a `matcher` (a regular expression on the tool name) and the command `node scripts/hooks/<script>.mjs` with a timeout in seconds. The hook reads JSON from stdin: `tool_name`, `tool_input`, `session_id`, inside a worker also `agent_id` and `agent_type`, on a repeated stop `stop_hook_active`. It answers like this: stdout or the `additionalContext` field add text to the context; `permissionDecision: deny | ask` forbids or asks; exit code 2 with text in stderr does not release the agent. Shared functions in `scripts/lib/hook-utils.mjs`; the limit is `HOOK_OUTPUT_MAX` (10,000 characters), the summary and the log under `.pipeline/logs/` come from `relay()`. Thirteen of the fourteen scripts belong to the nine checks below; the fourteenth, `user-prompt.mjs` on `UserPromptSubmit`, only marks a `/capline:spec` or `/capline:feature` command in the metrics log `.pipeline/metrics-<session>.jsonl` and checks nothing.
+> **In code.** the file `hooks/hooks.json`: event → list of entries, an entry has a `matcher` (a regular expression on the tool name) and the command `bin/capline-hook <script>`, which finds Node.js and runs `scripts/hooks/<script>.mjs`, with a timeout in seconds. The script learns the project from the variable `CLAUDE_PROJECT_DIR` and reads the switches of the project from `.claude/pipeline.json`. The hook reads JSON from stdin: `tool_name`, `tool_input`, `session_id`, inside a worker also `agent_id` and `agent_type`, on a repeated stop `stop_hook_active`. It answers like this: stdout or the `additionalContext` field add text to the context; `permissionDecision: deny | ask` forbids or asks; exit code 2 with text in stderr does not release the agent. Shared functions in `scripts/lib/hook-utils.mjs`; the limit is `HOOK_OUTPUT_MAX` (10,000 characters), the summary and the log under `.pipeline/logs/` come from `relay()`. Thirteen of the fourteen scripts belong to the nine checks below; the fourteenth, `user-prompt.mjs` on `UserPromptSubmit`, only marks a `/capline:spec` or `/capline:feature` command in the metrics log `.pipeline/metrics-<session>.jsonl` and checks nothing.
 
 Two checks can be switched off with an environment variable. An environment variable is a setting that is set in the terminal when Claude Code is started. That is why only the human can set it, and an agent inside the session cannot.
 
@@ -377,7 +379,7 @@ Two checks can be switched off with an environment variable. An environment vari
 - **What the human sees.** A message from the agent that the file is protected and an explicit request from the human is needed. In the main chat a confirmation prompt pops up.
 - **How to bypass it and who can.** Only the human: either start the session with the environment variable `PIPELINE_ALLOW_PROTECTED=1`, or confirm the prompt by hand. An agent cannot do it on its own.
 
-> **In code.** event `PreToolUse`: matcher `Edit|Write|MultiEdit` → `protect-files.mjs`, matcher `Bash` → `protect-files-bash.mjs`. The `PROTECTED` list in `scripts/lib/protected-paths.mjs`: `.claude/**`, `.mcp.json`, `scripts/hooks/**`, `scripts/lib/**`, `docs/registry/**`, `app/**/webapp/manifest.json`, `mta.yaml`, `xs-security.json`, `package-lock.json`. Answer `permissionDecision: deny` or `ask`. Decision ADR-0016.
+> **In code.** event `PreToolUse`: matcher `Edit|Write|MultiEdit` → `protect-files.mjs`, matcher `Bash` → `protect-files-bash.mjs`. The `PROTECTED` list in `scripts/lib/protected-paths.mjs`: `.claude/**`, `.mcp.json`, `docs/registry/**`, `app/**/webapp/manifest.json`, `mta.yaml`, `xs-security.json`, `app/**/ui5-deploy.yaml`, `package-lock.json`; a project adds or removes paths in `.claude/pipeline.json` (`protected`), and this project adds `docs/ai-pipeline-plan.md`. The notes of the roles in `.claude/agent-memory/` are the exception. A file that `capline init` wrote and nobody changed since is accepted by the gates (`.claude/capline.lock.json`). Answer `permissionDecision: deny` or `ask`. Decision ADR-0016.
 
 #### Check 3 · Post-edit check
 
@@ -447,7 +449,7 @@ Two checks can be switched off with an environment variable. An environment vari
 - **What the human sees.** The note in the worker's transcript, a `turn-note` line in the metrics log, and in the cost card the column "Turn notes / limit stops" per worker type. A limit stop is a run that reached its limit without a delivered report.
 - **How to bypass it and who can.** There is none and none is needed: the note only adds text, and any error inside the hook lets the worker go on.
 
-> **In code.** event `PostToolBatch` (no matcher), script `turn-budget.mjs` with `turnNote()` and `agentMaxTurns()` in `scripts/lib/turn-budget.mjs`; the turn is the count of distinct `requestId` values in the worker's file `<session>/subagents/agent-<id>.jsonl` since its launch or last resume (`runTurns()` in `scripts/lib/transcript-usage.mjs`), plus the batch's own request while its `tool_calls[].tool_use_id` values are not on disk yet; the limit is `maxTurns` of `.claude/agents/<agent-type>.md`; reserve `max(6, ceil(0.1 x maxTurns))`. Each note appends `{event: "turn-note", agent, agentType, turn, maxTurns}` to `.pipeline/metrics-<session>.jsonl`. Decision ADR-0032.
+> **In code.** event `PostToolBatch` (no matcher), script `turn-budget.mjs` with `turnNote()` and `agentMaxTurns()` in `scripts/lib/turn-budget.mjs`; the turn is the count of distinct `requestId` values in the worker's file `<session>/subagents/agent-<id>.jsonl` since its launch or last resume (`runTurns()` in `scripts/lib/transcript-usage.mjs`), plus the batch's own request while its `tool_calls[].tool_use_id` values are not on disk yet; the limit is `maxTurns` of `agents/<role>.md`; reserve `max(6, ceil(0.1 x maxTurns))`. Each note appends `{event: "turn-note", agent, agentType, turn, maxTurns}` to `.pipeline/metrics-<session>.jsonl`. Decision ADR-0032.
 
 ### How the worker agents work
 
@@ -473,7 +475,7 @@ The brief solves a simple problem: the full plan and context of a large feature 
 
 Not every worker gets a brief. The architect, the screen designer and the reviewer read the documents whole, because their job is the whole picture. A worker launched for a rework in a phase where its role has no steps gets the brief of its last own phase. A worker that is continued after a stop gets no new brief: it still has the first one.
 
-> **In code.** the role file `.claude/agents/<role>.md`, its body becomes the system prompt; the protocol `.claude/skills/project-protocol/SKILL.md`, preloaded by the `skills` field; the constitution `CLAUDE.md`; the memory index `.claude/agent-memory/<role>/MEMORY.md`, Claude Code inserts the first 200 lines or 25 KB. The brief is built by `briefFor()` and `briefPhase()` in `scripts/lib/feature-brief.mjs` (roles with a brief: `BRIEF_ROLES`) and handed by `subagent-start.mjs` on `SubagentStart` as `additionalContext` up to `HOOK_OUTPUT_MAX` (10,000 characters), else as a pointer; the file is always `.pipeline/brief/<agent-type>-<phase>.md`, for example `cap-backend-dev-2.md`; `capline brief <name> <agent-type> <phase>` builds the same brief by hand. The assignment is passed by the `Agent` tool; what it holds is in the "Orchestrator rules" section of the `/capline:feature` script.
+> **In code.** the role file `agents/<role>.md`, its body becomes the system prompt; the protocol `skills/project-protocol/SKILL.md`, preloaded by the `skills` field; the constitution `CLAUDE.md`; the memory index `.claude/agent-memory/capline-<role>/MEMORY.md`, Claude Code inserts the first 200 lines or 25 KB. The brief is built by `briefFor()` and `briefPhase()` in `scripts/lib/feature-brief.mjs` (roles with a brief: `BRIEF_ROLES`) and handed by `subagent-start.mjs` on `SubagentStart` as `additionalContext` up to `HOOK_OUTPUT_MAX` (10,000 characters), else as a pointer; the file is always `.pipeline/brief/<agent-type>-<phase>.md`, for example `cap-backend-dev-2.md`; `capline brief <name> <agent-type> <phase>` builds the same brief by hand. The assignment is passed by the `Agent` tool; what it holds is in the "Orchestrator rules" section of the `/capline:feature` script.
 
 Everything the model sees at the moment of work is called the agent context. Every file read takes up space in it and costs tokens, that is billable units of text, and old or repeated material also makes the model's reasoning worse. That is why at the start a worker gets only its brief and the files listed above, and opens the rest only when it needs it.
 
@@ -529,11 +531,13 @@ The model has no memory between sessions and between agents. Everything that mus
 
 | File or folder | Which question it answers | Who writes it | Who reads it and when |
 |---|---|---|---|
-| `CLAUDE.md` | The constitution: what this project is, ten invariable rules, which command for which request. | The human. | All agents, always, at the start. |
-| `.claude/rules/` | How to write files of each type: model, services, handlers, annotations, tests, translations. Attached by the `paths` field in the frontmatter (glob patterns). | The human. | The agent at the moment it opens a file of that type. |
-| `.claude/agents/` | Worker roles: who does what, which tools are available. Frontmatter: `tools`, `skills`, `memory`, `model`, `maxTurns`. | The human. | The worker at the start, as its role. |
-| `.claude/skills/` | Command scripts: `/capline:backlog`, `/capline:feature`, `/capline:spec`, `/capline:review`, `/capline:test-all`, `/capline:run-app`, `/capline:gen-docs`, `/capline:retro`, `/capline:upstream-check` and the common worker protocol. Human-only commands are marked `disable-model-invocation: true`, the protocol `user-invocable: false`. | The human. | The main chat when the command is typed; every worker reads the protocol. |
-| `.claude/agent-memory/` | Notes of each role from past tasks. | The worker itself. | The same worker at the start: the index right away, topics by link. |
+| `CLAUDE.md` | The constitution: what this project is, ten invariable rules, which command for which request. | The human writes the project's part; the block of the pipeline inside the file is written by `capline init` and never edited by hand. | All agents, always, at the start. |
+| `.claude/rules/` | How to write files of each type: model, services, handlers, annotations, tests, translations. Attached by the `paths` field in the frontmatter (glob patterns). These are copies of the plugin's rules: a plugin cannot attach rules by itself. | `capline init`; a rule the project changed stays the project's. | The agent at the moment it opens a file of that type. |
+| `agents/` in the plugin | Worker roles: who does what, which tools are available. Frontmatter: `tools`, `skills`, `memory`, `model`, `maxTurns`. | Whoever maintains the plugin; a change arrives with a new plugin version. | The worker at the start, as its role. |
+| `skills/` in the plugin | Command scripts: `/capline:backlog`, `/capline:feature`, `/capline:spec`, `/capline:review`, `/capline:test-all`, `/capline:run-app`, `/capline:gen-docs`, `/capline:retro`, `/capline:upstream-check` and the common worker protocol. Human-only commands are marked `disable-model-invocation: true`, the protocol `user-invocable: false`. | Whoever maintains the plugin. | The main chat when the command is typed; every worker reads the protocol. |
+| `.claude/agent-memory/` | Notes of each role from past tasks, one folder `capline-<role>` per role. | The worker itself. | The same worker at the start: the index right away, topics by link. |
+| `.claude/pipeline.json` | The switches of the pipeline for this project: the business areas of the rule numbers, the languages, the test command, the tracker of the backlog, checks switched off, additions to the list of protected files. A project that fits the defaults has no such file. | The human. | The automatic checks and the `capline` command, on every run. |
+| `.claude/capline.lock.json` | What `capline init` wrote into the project, with the plugin version and a hash per file: the command updates a file only while it is still as recorded. | `capline init`. | `capline init` on the next run; the checks, to tell an untouched copy from an edit. |
 | `docs/STATE.md` | Where we are now: the sections `Now` (Date, Branch, Feature, Phase, Last commit, Next), `Open debt`, `What works`, `Decisions` by the template `templates/STATE.md`; hooks check the shape. | The documentation keeper and the lead agent. | Session start prints it; every worker at the second reading step. |
 | `docs/CHANGELOG.md` | What changed and when. | The documentation keeper. | The reviewer and the keeper. |
 | `docs/LESSONS.md` | Lessons not yet turned into a rule or a check. | Workers through their reports; the retrospective moves them. | The architect, the reviewer. |
@@ -542,9 +546,9 @@ The model has no memory between sessions and between agents. Everything that mus
 | `docs/decisions/` | Why it was decided this way: architecture decision records with context, alternatives and consequences. | The architect; the human accepts. | By link from the catalog of ways. |
 | GitHub Issues, label `feature` | What is planned and in which order: the request in the human's words, priority `prio:P1..P3`, "Blocked by" dependencies, labels `spec-ready` and `in-progress`. Not in the repository (ADR-0019). | The human through `/capline:backlog` or the issue form; the lead agent sets labels and closes. | Session start prints the queue; `/capline:spec #N` and `/capline:feature #N` take the issue by number. |
 | `docs/features/<name>/` | Working documents of one feature while it is in progress: the context `CONTEXT.md`, the plan `PLAN.md`, the screens file `SCREENS.md`, research `research/*.md`, the verification report `VERIFICATION.md`, the review report `REVIEW.md`, the summary `SUMMARY.md`, the folder `screenshots/`. The plan and the context carry marks by phase and by reader, from which the briefs are cut. After completion only `SUMMARY.md` remains, with a link to the full record in the git history. | The architect, the screen designer, the browser verifier, the reviewer, the documentation keeper. | The workers of this feature. |
-| `templates/` | Reference templates of files of each type. | The human. | The worker when creating a new file. |
+| `templates/` | Reference templates of files of each type. These are copies of the plugin's templates, and the project may adapt them. | `capline init`; a template the project changed stays the project's. | The worker when creating a new file. |
 | `.pipeline/` | The pipeline service files: `mcp-audit-<session>.jsonl` (who edited what and which reference was queried), `metrics-<session>.jsonl` (events for the cost and context figures, including every refusal of a gate), `read-ledger-<session>.jsonl` (which agent read which file whole), `brief/` (the briefs handed to the workers), `logs/` (the full output of long checks and the delivered worker reports), `sessions.log` (compactions), `issues.json` (a cache of the backlog queue for sessions without network). Never enter the repository; cleaned after 14 days, the metrics log after 30. | Hooks. | Worker exit control and the read gate; workers read their brief and, for a rework, the previous report; the retrospective `/capline:retro` and the metrics. |
-| `test/prompt-budget.json` | The size of each prompt, rule and script file as a ceiling; growth fails the test `test/prompt-budget.test.js`. | `node scripts/prompt-budget.mjs --record` at the retrospective. | The test on every `npm test`. |
+| `test/prompt-budget.json` in the plugin repository | The size of each prompt, rule and script file of the plugin as a ceiling; growth fails a test of the plugin. | Whoever maintains the plugin, by a decision of a retrospective. | The tests of the plugin. |
 | `test/context-budget.json` | The size ceiling of the largest brief per role group (backend, UI, browser verifier, documentation) and the allowed number of resumes after a report, zero. A larger brief fails the document shape check; a resume after a report makes the cost record refuse the feature. | `capline brief <name> --record` at the retrospective; it raises a ceiling, never lowers it. | `check-feature-docs.mjs` at the plan checkpoint; `metrics.mjs record` at the end of a feature. |
 | `docs/upstream/UPDATES.md` | What is new in SAP CAP, UI5 and the tools. | The upstream watcher. | Session start prints a pointer line to the latest digest; the watcher and `/capline:upstream-check` read it. |
 
@@ -562,31 +566,21 @@ The registry of existing code is generated by a command from the code, so it doe
 
 #### Repository map
 
-Where things live, one line per folder or file.
+Where things live, one line per folder or file. First the project repository.
 
 ```
-CLAUDE.md                          constitution: invariants, documentation map, commands
+CLAUDE.md                          constitution: the project's own part, then the block of the pipeline that capline init writes
 .claude/
-  settings.json                    hooks (event → script), enabledPlugins, permissions.deny
-  agents/<role>.md                 11 worker roles (frontmatter: tools, skills, memory, model, maxTurns)
-  skills/<name>/SKILL.md           13 command scripts (including backlog) and the common protocol project-protocol
-  rules/<type>.md                  11 file-type rules (frontmatter paths: glob)
-  agent-memory/<role>/             role memory: MEMORY.md (index) and topic files
+  settings.json                    the plugin and its version tag (extraKnownMarketplaces, enabledPlugins), permissions.deny
+  pipeline.json                    switches of the pipeline for this project: rule areas, languages, test command, protected paths
+  capline.lock.json                what capline init wrote: plugin version and a hash per file
+  rules/<type>.md                  12 file-type rules (frontmatter paths: glob), copies written by capline init
+  agent-memory/capline-<role>/     role memory: MEMORY.md (index) and topic files
   .gate-state.json                 hash of the last green pass of the final gate (not in git)
   settings.local.json              personal settings: env.PIPELINE_LANG, language of the briefing and chat (not in git)
 .github/ISSUE_TEMPLATE/feature.yml issue form for a planned feature: the same structure /capline:backlog creates
+.github/workflows/                 CI: fetches the plugin at the same tag, runs capline check-docs and capline wiki audit
 .mcp.json                          4 MCP servers: cds-mcp, fiori-mcp, ui5-mcp-server, chrome-devtools
-scripts/
-  hooks/*.mjs                      14 hook scripts: session-start, user-prompt, subagent-start, protect-files, protect-files-bash, read-gate, resume-gate, handback-gate, post-edit, mcp-audit, subagent-stop, stop-gate, pre-compact, turn-budget
-  lib/*.mjs                        shared libraries: hook-utils (relay), protected-paths, file-checks, mcp-audit (MCP_RULES), doc-shapes, registry-sources, backlog (queue, recommendation, briefing), feature-brief (briefs), read-ledger (read gate), handover-checks (exit control)
-  backlog.mjs                      backlog CLI: list, briefing, create, prio, blocked-by, status, close, setup-labels
-  feature-brief.mjs                briefs by hand: one brief, --all, --record raises the ceilings in test/context-budget.json
-  metrics.mjs                      cost and context cards: session, feature, context, record
-  prune-feature.mjs                prunes a finished feature to SUMMARY.md with a permalink to the full record
-  i18n/pipeline*.properties        briefing and queue texts per language (en base, ru)
-  gen-registry.mjs                 docs/registry generator (capline registry)
-  check-docs-fresh.mjs             registry freshness; check-feature-docs.mjs: shape and marks of PLAN and CONTEXT, brief ceilings; prompt-budget.mjs: ceiling on prompt sizes
-  watch-releases.mjs               release collection for upstream-watcher
 docs/
   STATE.md, CHANGELOG.md, LESSONS.md
   architecture/                    ARCHITECTURE, CONVENTIONS, PATTERNS, STACK, TESTING
@@ -594,8 +588,8 @@ docs/
   registry/*.md                    generated; post-edit sets the .stale marker
   features/<name>/                 only features in progress: CONTEXT, PLAN, SCREENS, research/, VERIFICATION, REVIEW, SUMMARY, screenshots/; finished ones keep SUMMARY.md
   upstream/                        UPDATES.md (digest), versions.json
-templates/                         reference templates: STATE.md, feature/*, adr.md, entity.cds, service.cds, handler.js, tests
-test/*.test.js                     Vitest: service, $metadata contract, hooks, document shapes, briefs, prompt budget
+templates/                         reference templates, copies written by capline init: STATE.md, feature/*, adr.md, entity.cds, service.cds, handler.js, tests
+test/*.test.js                     Vitest, the application only: service, $metadata contract, API documentation
 test/context-budget.json           brief ceilings per role group; resumes after a report pinned at 0
 .pipeline/                         service files (not in git)
   mcp-audit-<session>.jsonl        who edited what and which reference was queried
@@ -607,9 +601,36 @@ test/context-budget.json           brief ceilings per role group; resumes after 
 db/  srv/  app/  _i18n/            the application itself: CAP model, service, Fiori Elements, translations
 ```
 
+Then the plugin: the repository `daiedy/capline`, folder `plugins/capline/`. The tests of the pipeline itself (hooks, document shapes, briefs, backlog, metrics, the ceiling on prompt sizes) lie beside that folder, in `test/`.
+
+```
+.claude-plugin/plugin.json         name and version of the plugin
+agents/<role>.md                   11 worker roles (frontmatter: tools, skills, memory, model, maxTurns)
+skills/<name>/SKILL.md             13 command scripts (including backlog and init) and the common protocol project-protocol
+hooks/hooks.json                   hooks: event → matcher → bin/capline-hook <script>
+bin/
+  capline                          the command line of the pipeline: capline <command>
+  capline-hook                     starts one hook script with Node.js
+scripts/
+  hooks/*.mjs                      14 hook scripts: session-start, user-prompt, subagent-start, protect-files, protect-files-bash, read-gate, resume-gate, handback-gate, post-edit, mcp-audit, subagent-stop, stop-gate, pre-compact, turn-budget
+  lib/*.mjs                        shared libraries: hook-utils (relay), protected-paths, file-checks, mcp-audit (MCP_RULES), doc-shapes, registry-sources, backlog (queue, recommendation, briefing), feature-brief (briefs), read-ledger (read gate), handover-checks (exit control)
+  init.mjs                         capline init: writes the rules, the templates, the block of CLAUDE.md and the record into a project
+  backlog.mjs                      backlog CLI: list, briefing, create, prio, blocked-by, status, close, setup-labels
+  feature-brief.mjs                briefs by hand: one brief, --all, --record raises the ceilings in test/context-budget.json
+  metrics.mjs                      cost and context cards: session, feature, context, record
+  prune-feature.mjs                prunes a finished feature to SUMMARY.md with a permalink to the full record
+  i18n/pipeline*.properties        briefing and queue texts per language (en base, ru)
+  gen-registry.mjs                 docs/registry generator (capline registry)
+  check-docs-fresh.mjs             registry freshness (capline check-docs); check-feature-docs.mjs: shape and marks of PLAN and CONTEXT, brief ceilings
+  watch-releases.mjs               release collection for upstream-watcher
+rules/<type>.md                    the file-type rules that capline init copies into a project
+templates/                         the reference templates that capline init copies into a project
+project/                           what else capline init writes: the block of CLAUDE.md, document skeletons, MCP servers
+```
+
 ### How to give a task
 
-A task is given by a command in the chat. Below are all the commands and what happens after each.
+A task is given by a command in the chat. Below are all the commands and what happens after each. The commands appear once the plugin is installed on the machine, which is done one time: the steps are in `docs/architecture/STACK.md`, section "Setup on a new machine". A session that starts without the briefing has no plugin.
 
 - `/capline:backlog` The backlog queue by priority and the "recommended now" line. Without arguments it changes nothing.
 - `/capline:backlog <description>` Record a wish as a GitHub issue: checks whether it already exists among the issues and in the code, translates the request into English and puts the original wording into a collapsed block, asks once for the priority P1, P2 or P3 and the blockers, creates the issue and shows its place in the queue. It creates no folder in the repository. Only the human types this command.
@@ -623,8 +644,9 @@ A task is given by a command in the chat. Below are all the commands and what ha
 - `/capline:gen-docs` Refresh the registry (`capline registry`) and check the documentation freshness.
 - `/capline:retro` The retrospective: what went wrong and where to move the lesson so that it acts by itself.
 - `/capline:upstream-check` What is new in SAP CAP, UI5 and the tools.
+- `/capline:init` Set the pipeline up in a project, or update the files it wrote there after a new plugin version: the file-type rules, the templates, the block in `CLAUDE.md`. It shows what it would write first. Only the human types this command.
 
-> **In code.** Each command is a folder `.claude/skills/<name>/SKILL.md`. `/capline:backlog`, `/capline:feature`, `/capline:spec`, `/capline:add-entity`, `/capline:review`, `/capline:upgrade-cds` are marked `disable-model-invocation: true` and are started only by the human; `/capline:test-all`, `/capline:run-app`, `/capline:gen-docs`, `/capline:retro`, `/capline:upstream-check` can also be started by the lead agent. The skills of the `cap-developer` and `ui5` plugins are enabled through `enabledPlugins` in `.claude/settings.json`.
+> **In code.** Each command is a folder `skills/<name>/SKILL.md` of the plugin and is typed as `/capline:<name>`. `/capline:backlog`, `/capline:feature`, `/capline:spec`, `/capline:add-entity`, `/capline:review`, `/capline:upgrade-cds`, `/capline:init` are marked `disable-model-invocation: true` and are started only by the human; `/capline:test-all`, `/capline:run-app`, `/capline:gen-docs`, `/capline:retro`, `/capline:upstream-check` can also be started by the lead agent. The `capline` plugin itself and the skills of the `cap-developer` and `ui5` plugins are enabled through `enabledPlugins` in `.claude/settings.json`; the entry `extraKnownMarketplaces` there names the repository and the version tag of `capline`.
 
 #### Three things expected from the human
 
@@ -656,7 +678,7 @@ A priority is a label on the issue: `prio:P1` next in the queue, `prio:P2` norma
 
 The queue as of 29 September 2026: P1 #14 `pipeline-metrics` (per-agent and per-phase time, tokens and cost of the pipeline); P2 #8 `products-subcategories` (subcategories that depend on the category), #9 `products-details-section` (a "Details" section on the product page, after #8), #10 `products-validations` (validations through annotations), #11 `sandbox-flex-connector` (saved filter views keep their filters in the FLP sandbox). The first three features of the backlog, #5 `products-rating-column`, #6 `products-rating-filter` and #7 `products-excel-upload`, are done and closed.
 
-> **In code.** `scripts/lib/backlog.mjs`: `gh issue list --label feature --state all --json …` → `parseIssue`, `buildQueue` (priority, then `createdAt`; `blocked` if the blocker is open), `recommend` (continue → feature → spec → none); cache `.pipeline/issues.json`, timeout 8 seconds, without network the queue comes from the cache with its date; test `test/backlog.test.js`.
+> **In code.** `scripts/lib/backlog.mjs`: `gh issue list --label feature --state all --json …` → `parseIssue`, `buildQueue` (priority, then `createdAt`; `blocked` if the blocker is open), `recommend` (continue → feature → spec → none); cache `.pipeline/issues.json`, timeout 8 seconds, without network the queue comes from the cache with its date; the tests are in the plugin repository.
 
 #### The briefing at session start
 
@@ -686,12 +708,13 @@ The human chooses the language, separately on each machine: the setting `PIPELIN
 
 ### Glossary
 
-- **Worker agent, subagent.** An agent with one role and a clean memory, which the lead agent starts for a specific step of the work. In code: subagent, the file `.claude/agents/<role>.md`, started with the `Agent` tool.
-- **Lead agent, orchestrator.** The main Claude Code chat, which leads the task through the phases and calls the workers. In code: the main session and the script `.claude/skills/feature/SKILL.md`.
-- **Hook, automatic check.** A program that Claude Code itself runs at a certain moment: it hints, forbids, or does not release the agent. In code: hook, the `hooks` block in `.claude/settings.json`, the scripts `scripts/hooks/*.mjs`.
+- **Plugin.** A package of roles, command scripts, checks and a command line that Claude Code loads into a session; the pipeline is the plugin `capline`, and a project switches it on. In code: plugin, the repository `daiedy/capline`, enabled by `enabledPlugins` in `.claude/settings.json`, installed with `claude plugin install capline@capline --scope project`.
+- **Worker agent, subagent.** An agent with one role and a clean memory, which the lead agent starts for a specific step of the work. In code: subagent, the file `agents/<role>.md`, started with the `Agent` tool.
+- **Lead agent, orchestrator.** The main Claude Code chat, which leads the task through the phases and calls the workers. In code: the main session and the script `skills/feature/SKILL.md`.
+- **Hook, automatic check.** A program that Claude Code itself runs at a certain moment: it hints, forbids, or does not release the agent. In code: hook, the file `hooks/hooks.json` of the plugin, the scripts `scripts/hooks/*.mjs`.
 - **SAP reference, MCP server.** An external service with live SAP documentation, which the agent queries before an edit. In code: an entry in `.mcp.json`, the tools `mcp__<server>__<tool>`.
 - **Checkpoint, phase gate.** A pause between phases where the pipeline waits for the human's decision or for green checks. In code: gate in the `/capline:feature` script; the checks `npm run lint`, `npm test`, `ui5lint`, `check-feature-docs.mjs`, `check-docs-fresh.mjs`.
-- **Command script, skill.** A pre-written instruction that the main chat executes on a slash command. In code: skill, `.claude/skills/<name>/SKILL.md`.
+- **Command script, skill.** A pre-written instruction that the main chat executes on a slash command. In code: skill, `skills/<name>/SKILL.md`.
 - **File-type rule.** An instruction on how to write files of one type; loaded when the agent opens such a file. In code: rule, `.claude/rules/<type>.md` with the `paths` field.
 - **Registry of existing code.** An automatically assembled list of what already exists in the code; never edited by hand. In code: `docs/registry/*.md`, the generator `scripts/gen-registry.mjs`.
 - **Architecture decision record, ADR.** A document on why it was decided this way: context, alternatives, consequences. In code: `docs/decisions/ADR-NNNN-*.md`, the template `templates/adr.md`.

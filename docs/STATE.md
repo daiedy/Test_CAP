@@ -5,11 +5,11 @@ Dashboard of the project, kept in the shape of `templates/STATE.md` (ADR-0018): 
 ## Now
 
 - Date: 2026-12-30
-- Branch: chore/switch-to-capline
+- Branch: main
 - Feature: none
-- Phase: none (#65 by hand: steps 1-10 done; steps 9 and 10 are on this branch and wait for the tag `capline--v0.1.0`, the CI secret and the merge)
-- Last commit: 005642c fix: keep test/context-budget.json, the plugin reads the brief ceilings from the project (#65 step 9)
-- Next: push the tag `capline--v0.1.0` in `daiedy/capline`, add the secret `CAPLINE_TOKEN`, merge this branch, install the plugin on the machine (STACK "Setup on a new machine"), close #65; then `/capline:retro` of #60; `/capline:feature #26`; Dependabot PRs wait
+- Phase: none (#65 by hand: steps 1-10 done, the project runs on the plugin at the tag `capline--v0.1.0`)
+- Last commit: cc4cd8c docs: the manuals describe the plugin layout (#65 step 10)
+- Next: `/capline:retro` of #60; `/capline:feature #26`; Dependabot PRs wait
 
 ## Open debt
 
@@ -36,7 +36,7 @@ Dashboard of the project, kept in the shape of `templates/STATE.md` (ADR-0018): 
 | A kept report `.pipeline/logs/report-<type>-<id>.md` is overwritten by a plain-text note written after the handback (387 bytes, #60) | Keep the handback report, append a later text end separately | plugin `daiedy/capline` |
 | The resume gate keeps its own transcript path lookup (#60 REVIEW Minor 1) | Use `subagentTranscript()` | plugin `daiedy/capline` |
 | Briefs and gates measured on #10: tool results 3,711.2K characters in 25 launches (#28: 2,597.4K in 21), 0 resumes (#28: 5), 0 compactions; Q4 `autoCompactWindow` waits | Decide Q4 from the card, `capline metrics context products-validations` | user |
-| CI fetches the private plugin with the secret `CAPLINE_TOKEN`; a Dependabot run without it skips registry freshness and the wiki audit with a warning | Drop the secret and the skip once `daiedy/capline` is public | user |
+| CI fetches the private plugin with the secret `CAPLINE_TOKEN` (Actions and Dependabot secrets, a fine-grained token that expires) | Renew the token before it expires; drop the secret and the Dependabot skip once `daiedy/capline` is public | user |
 | The pipeline rows of this table and the open pipeline issues (#45, #55, #58, #59, #62, #63, #64) still live here; `docs/metrics/definitions.md` and `data-flow.md` have copies in the plugin | Transfer to `daiedy/capline` or keep here: an owner's decision of #65 | user |
 
 ## What works

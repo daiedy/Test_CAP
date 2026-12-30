@@ -5,11 +5,11 @@ Dashboard of the project, kept in the shape of `templates/STATE.md` (ADR-0018): 
 ## Now
 
 - Date: 2026-12-30
-- Branch: main
+- Branch: chore/switch-to-capline
 - Feature: none
-- Phase: none (#65 by hand: steps 1-9 done)
-- Last commit: 7a525a8 docs: STATE after pulling main, capline steps 1 to 7 done
-- Next: #65 step 10: the manuals for the plugin layout; then `/capline:retro` of #60; `/capline:feature #26`; Dependabot PRs wait
+- Phase: none (#65 by hand: steps 1-9 done; step 9 is on this branch and waits for the tag `capline--v0.1.0`, the CI secret and the merge)
+- Last commit: ba66d9f chore: switch the project to the capline plugin (#65 step 9)
+- Next: push the tag `capline--v0.1.0` in `daiedy/capline`, add the secret `CAPLINE_TOKEN`, merge this branch, install the plugin on the machine (STACK "Setup on a new machine"); #65 step 10: the manuals for the plugin layout; then `/capline:retro` of #60; `/capline:feature #26`; Dependabot PRs wait
 
 ## Open debt
 

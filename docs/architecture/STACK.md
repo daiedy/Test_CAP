@@ -84,11 +84,12 @@ Plugins are not installed automatically: `enabledPlugins` in `.claude/settings.j
    claude plugin install cap-developer@cap
    claude plugin install ui5@claude-plugins-official
    ```
-   The pipeline plugin comes from a private repository, so git must be able to read `daiedy/capline` without a prompt (`gh auth login`, then `gh auth setup-git`). Open the project in Claude Code and accept the trust dialog: the marketplace `capline` is taken from `extraKnownMarketplaces` in `.claude/settings.json`, at the pinned tag. Then, in the project folder:
+   The pipeline plugin comes from a private repository, so git must be able to read `daiedy/capline` without a prompt (an SSH key for GitHub, or `gh auth login` and `gh auth setup-git`). The entries in `.claude/settings.json` enable the plugin and name its tag; they do not download it. In the project folder, once per clone, with the tag `.claude/settings.json` names:
    ```bash
+   claude plugin marketplace add daiedy/capline#capline--v0.1.0
    claude plugin install capline@capline --scope project
    ```
-   `/plugin` must list `capline` with the version of the tag. To try an unreleased plugin from a local checkout, start one session with `claude --plugin-dir <checkout>/plugins/capline` instead.
+   `claude plugin list` must show `capline@capline` with the version of the tag, scope `project`. Measured on Claude Code 2.1.358: without the first command the second answers "No marketplace by that name has been added"; the second writes nothing new into `.claude/settings.json`. After a raised tag: `claude plugin marketplace update capline`, `claude plugin update capline@capline`, restart, `capline init` (this route has not been walked yet). To try a plugin from a local checkout, start one session with `claude --plugin-dir <checkout>/plugins/capline` instead.
 4. Restart the Claude Code session so `.mcp.json` and the plugins load; approve the four project servers when asked. `/mcp` must list `cds-mcp`, `fiori-mcp`, `chrome-devtools` and `ui5-mcp-server`; the SessionStart hook of the plugin shows the briefing in the terminal and hands the briefing, STATE and the environment check to Claude. No briefing means the plugin is not installed or not enabled.
 5. In `/mcp` toggle off `plugin:ui5:ui5-mcp-server`, the unpinned server bundled with the `ui5` plugin, so that only the pinned `ui5-mcp-server` runs. Claude Code stores the toggle per machine and project in `~/.claude.json` (`disabledMcpServers`); it cannot be committed. Check: `pgrep -fl 'ui5/mcp-server'` shows one process, `@ui5/mcp-server@0.3.2`.
 6. Google Chrome for `chrome-devtools-mcp` (the `ui-verifier` agent).

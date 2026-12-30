@@ -140,7 +140,7 @@ The agentic pipeline that builds this application is the Claude Code plugin `cap
 | The `capline` command: registry, wiki, backlog, metrics, release watcher | What `capline init` writes: `.claude/rules/`, `templates/`, the `capline` block of `CLAUDE.md` (recorded in `.claude/capline.lock.json`) |
 | The tests of the pipeline | The documents the pipeline maintains: `docs/`, and the agent memory `.claude/agent-memory/` |
 
-`.claude/settings.json` names the marketplace at a pinned tag (`extraKnownMarketplaces.capline`) and enables the plugin (`enabledPlugins`). On a new machine: get access to the repository (`gh auth login`, `gh auth setup-git`), open the project in Claude Code and trust it, then `claude plugin install capline@capline --scope project`; the full list is in `docs/architecture/STACK.md`, "Setup on a new machine". A new plugin version: raise the tag in `.claude/settings.json`, run `capline init`, review the diff.
+`.claude/settings.json` names the marketplace at a pinned tag (`extraKnownMarketplaces.capline`) and enables the plugin (`enabledPlugins`). The entries do not download the plugin. On a new machine, with read access to the repository (an SSH key for GitHub, or `gh auth login` and `gh auth setup-git`): `claude plugin marketplace add daiedy/capline#capline--v0.1.0`, then `claude plugin install capline@capline --scope project` in the project folder; the full list is in `docs/architecture/STACK.md`, "Setup on a new machine". A new plugin version: raise the tag in `.claude/settings.json`, run `capline init`, review the diff.
 
 ## How the pipeline works
 
